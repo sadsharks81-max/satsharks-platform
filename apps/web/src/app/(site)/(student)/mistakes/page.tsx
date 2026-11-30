@@ -8,7 +8,7 @@ import { UnlockButton } from "@/components/plan-lock";
 import { Badge, Button, Card, Notice, PageHeader, Spinner, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useStartRetry } from "@/lib/engagement";
-import { toPlainText } from "@/lib/rich-text";
+import { InlineText } from "@/lib/rich-text";
 
 const FILTERS = [
   { id: "open", label: "To fix" },
@@ -122,7 +122,9 @@ export default function MistakesPage() {
                 {data.items.map((item) => (
                   <li key={item.id} className="flex flex-col gap-2 px-5 py-3 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">
-                      <p className="line-clamp-2 text-sm text-slate-800">{toPlainText(item.preview) || "Question"}</p>
+                      <p className="line-clamp-2 text-sm text-slate-800">
+                        {item.preview.trim() ? <InlineText text={item.preview} math={item.section === "math"} /> : "Question"}
+                      </p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                         <span className={`whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLE[item.status]}`}>{when(item)}</span>
                         <Badge>{SECTION_LABELS[item.section]}</Badge>

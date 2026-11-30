@@ -16,7 +16,7 @@ import { LineChart } from "@/components/charts";
 import { Badge, Button, Card, Notice, PageHeader, Spinner, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatShortDuration } from "@/lib/format";
-import { toPlainText } from "@/lib/rich-text";
+import { InlineText } from "@/lib/rich-text";
 
 const input = "h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500";
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -216,7 +216,9 @@ function Questions() {
             {data.items.map((item) => (
               <li key={item.id} className="flex flex-col gap-2 px-5 py-3 md:flex-row md:items-center md:justify-between">
                 <div className="min-w-0">
-                  <p className="line-clamp-2 text-sm text-slate-800">{toPlainText(item.preview) || "Question"}</p>
+                  <p className="line-clamp-2 text-sm text-slate-800">
+                    {item.preview.trim() ? <InlineText text={item.preview} math={item.section === "math"} /> : "Question"}
+                  </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                     <Badge tone={RESULT_TONE[item.result]}>{item.result === "skipped" ? "Blank" : item.result}</Badge>
                     <Badge>{SECTION_LABELS[item.section]}</Badge>

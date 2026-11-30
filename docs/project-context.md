@@ -4,7 +4,7 @@
 what is half-done, and the traps already found. Keep it up to date: every session that changes the
 project adds to the change log at the bottom and corrects anything above that is no longer true.
 
-Last updated: 2026-12-01 (student-facing answer explanations now render Math LaTeX in instant feedback and results/review, including review opened from Analytics. No live data writes.)
+Last updated: 2026-12-01 (student-facing explanations and compact question previews now render Math LaTeX consistently. No live data writes.)
 
 ---
 
@@ -1328,3 +1328,7 @@ Newest last. One entry per session or major step.
   reached from Analytics and the mistake bank because both link to that review modal. Reading and
   Writing explanations remain normal prose. Checked: web typecheck and 51-route production build
   (the existing CSS Highlight warnings remain). No live data writes.
+- **2026-12-01 — Render LaTeX in Mistake Bank and Question History previews (Umair).** Replaced the
+  plain-text conversion in both student lists with the inline question renderer. Math previews now
+  show KaTeX formulas instead of LaTeX-like text, while Reading and Writing previews remain normal
+  prose; empty previews still say “Question.” Checked: web typecheck. No live data writes.
