@@ -191,6 +191,10 @@ One question: text, passage, choices, images and figure data, plus the student's
 and `flagged`. `result` is `null` unless the question has been checked or the attempt has ended.
 **The answer key is never included before that.**
 
+Question-content reads are protected by per-account and per-address burst limits plus a persistent
+daily fair-use ceiling. Protected practice APIs must arrive through the website's signed proxy when
+the deployment uses a non-local `CLIENT_URL`.
+
 ### `PATCH /api/practice/attempts/:id/questions/:position`
 
 Body: `{ answer?: string | null, flagged?: boolean }`. Saves one or both.
@@ -208,8 +212,10 @@ Grades everything and closes the attempt. Safe to call twice.
 
 ### `GET /api/practice/attempts/:id/result`
 
-`{ attempt, questions[] }` with the answer key, topic, skill and difficulty for every question.
-`409` until the attempt has ended.
+`{ attempt, questions[] }` with result-table metadata: position/module, section, type, the student's
+answer, flags, answer key, topic, skill, difficulty and time. It deliberately contains no prompt,
+passage, choices, figures, image URLs or explanation. Opening one review row uses the owned
+single-question route above. `409` until the attempt has ended.
 
 ### Grading
 
@@ -284,8 +290,9 @@ exam hierarchy; it is not exposed as a fixed full test.
 
 ### `GET /api/assets/:key`
 
-Public. Serves a hosted question image. Cached for one year (keys never change), and sent with a
-sandboxing Content-Security-Policy so an SVG opened directly cannot run scripts.
+Requires a signed-in account and the website's signed proxy on every non-local deployment.
+Serves one hosted question image with private/no-store headers and a sandboxing
+Content-Security-Policy so an SVG opened directly cannot run scripts.
 
 ## Practice: Phase 2 additions
 

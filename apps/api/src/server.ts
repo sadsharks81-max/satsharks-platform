@@ -11,6 +11,10 @@ const logger = createLogger("api");
 async function main(): Promise<void> {
   // Fail at startup, not on the first login, if the signing secret is missing or too short.
   getJwtSecret();
+  const clientHost = new URL(env.CLIENT_URL).hostname;
+  if (!["localhost", "127.0.0.1", "::1"].includes(clientHost) && !env.PROXY_SECRET) {
+    throw new Error("PROXY_SECRET is required when CLIENT_URL is not local. Set the same 32+ character value on the web and API services.");
+  }
 
   // Open the port first. Connecting to Atlas can take a while, and if the port is not held during
   // that time another dev server can take it. Data routes answer 503 until the database is ready.

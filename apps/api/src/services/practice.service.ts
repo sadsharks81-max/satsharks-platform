@@ -46,7 +46,7 @@ import {
   type ModuleResult,
   type PracticeCatalog,
   type PracticeTestListing,
-  type ReviewQuestion,
+  type ReviewQuestionSummary,
   type Section,
   type TimeMultiplier,
   TEST_UPLOAD_SOURCE,
@@ -1078,23 +1078,30 @@ export const practiceService = {
     return summary(await withScore(await finalize(await loadAttempt(userId, attemptId))));
   },
 
-  async getResult(userId: string, attemptId: string): Promise<{ attempt: AttemptSummary; questions: ReviewQuestion[] }> {
+  async getResult(userId: string, attemptId: string): Promise<{ attempt: AttemptSummary; questions: ReviewQuestionSummary[] }> {
     const attempt = await loadAttempt(userId, attemptId);
     if (attempt.status !== "done") throw AppError.conflict("Results are available after the attempt is submitted");
 
+    // Only the fields needed by the result table. Full question content and explanations are
+    // fetched one position at a time through getQuestion when the student opens the review modal.
     const questions = await QuestionModel.find({ _id: trusted({ $in: attempt.items.map((item) => item.questionId) }) })
-      .select("+correctAnswer +explanation")
+      .select("section questionType topic skill difficulty +correctAnswer")
       .lean<QuestionDoc[]>();
     const byId = new Map(questions.map((question) => [String(question._id), question]));
 
-    const review: ReviewQuestion[] = [];
+    const review: ReviewQuestionSummary[] = [];
     attempt.items.forEach((item, index) => {
       const question = byId.get(String(item.questionId));
       if (!question) return;
-      const view = toQuestionView(question, item, index + 1, true);
       review.push({
-        ...view,
-        result: view.result!,
+        position: index + 1,
+        module: item.module ?? null,
+        section: question.section,
+        questionType: question.questionType,
+        answer: item.answer,
+        flagged: item.flagged,
+        checked: item.checked,
+        result: { correct: item.correct, correctAnswer: question.correctAnswer ?? null },
         topic: question.topic,
         skill: question.skill,
         difficulty: question.difficulty,

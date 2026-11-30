@@ -4,7 +4,7 @@
 what is half-done, and the traps already found. Keep it up to date: every session that changes the
 project adds to the change log at the bottom and corrects anything above that is no longer true.
 
-Last updated: 2026-12-01 (student-facing explanations and compact question previews now render Math LaTeX consistently. No live data writes.)
+Last updated: 2026-12-01 (question content is hardened against bulk extraction: no bulk result bodies, signed-proxy enforcement, authenticated assets, burst limits and a persistent daily ceiling. No live data writes.)
 
 ---
 
@@ -379,7 +379,7 @@ Last updated: 2026-12-01 (student-facing explanations and compact question previ
     pricing, Article + breadcrumbs on guides), **guides** `/guides` + 4 guides (`lib/guides.ts`),
     `/pricing/pakistan` and `/pricing/international` with hreflang; every pricing route picks PKR for
     a Pakistan public IP and USD for every other IP, for visitors and signed-in students, with no switch.
-    The web middleware forwards Vercel's IP country to checkout with `PROXY_SECRET`; the API recomputes
+    The web proxy forwards Vercel's IP country to checkout with `PROXY_SECRET`; the API recomputes
     every quote/payment from that trusted value and rejects deployed checkout without it. GA4 when `NEXT_PUBLIC_GA_ID` is set; Search
     Console tag from `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`. **Refund page** `/refund` (reads the
     refund line from pricing); Terms "Plans and payments" rewritten for the real flow.
@@ -585,7 +585,7 @@ npm workspaces monorepo, TypeScript everywhere, run with `tsx` (no build step fo
 
 | Path | Contents |
 | --- | --- |
-| `apps/web` | Next.js 15 App Router, Tailwind 4, TanStack Query. `src/app/(site)/…` pages with the nav bar; `src/app/(landing)` home page and `src/app/(auth)` log in / sign up / password pages, each with its own layout; `src/app/(test)/practice/[id]` full-screen test screen |
+| `apps/web` | Next.js 16 App Router, Tailwind 4, TanStack Query. `src/app/(site)/…` pages with the nav bar; `src/app/(landing)` home page and `src/app/(auth)` log in / sign up / password pages, each with its own layout; `src/app/(test)/practice/[id]` full-screen test screen |
 | `apps/web/src/components` | `question.tsx` (passage/prompt/choices/answer box), `viz.tsx` (tables/charts/triangles), `create-drill.tsx`, `create-mock.tsx`, `draggable-panel.tsx`, `reference-sheet.tsx`, `attempt-card.tsx` (+ full-test card), `nav.tsx`, `footer.tsx`, `ui.tsx`, `auth-ui.tsx` / `auth-form.tsx`, `admin-sidebar.tsx`, `question-editor.tsx`, `report-ui.tsx`, `legal-page.tsx` |
 | `apps/web/src/lib` | `api.ts` (fetch wrapper), `auth.ts` (session hooks), `rich-text.tsx` (markup + KaTeX) |
 | `apps/api/src` | Express 5: `routes/`, `controllers/`, `services/` (`practice.service.ts` drills + mocks, `mock-assembly.ts` module builder, `settings.service.ts`, `admin.service.ts`, `auth.service.ts`, `email.service.ts` (Resend), `scoring.ts` (all scaled scores), `report.service.ts`), `middleware/`, `utils/grading.ts` |
@@ -1209,7 +1209,7 @@ Newest last. One entry per session or major step.
   (2) **`npm audit`: Next 15.5.27 critical** (image-optimizer RCE, Server Actions DoS).
   (3) Live `NODE_ENV=development` → auth cookie without `Secure`. (4) Logout did not end the session
   server-side. (5) The 2 MB JSON parser for test uploads ran before the sign-in check.
-  Changes: `apps/web/src/middleware.ts` (new; `/api/*`: adds the visitor IP + `PROXY_SECRET`
+  Changes: `apps/web/src/proxy.ts` (originally `middleware.ts`; `/api/*`: adds the visitor IP + `PROXY_SECRET`
   headers, nothing without the secret) and `apps/api/src/utils/client-ip.ts` (new; trusts the IP
   only with a matching secret, timing-safe); every limiter keys on it (`rate-limit.ts` rewritten
   around one `limiter()` helper). New limits: failed logins per address (successes not counted) and
@@ -1297,7 +1297,7 @@ Newest last. One entry per session or major step.
   visibility control and weekly point resets; added bulk report resolution with shared notes and
   optional student emails. Pricing policy then changed from account country to the current public
   IP: all pricing routes have no currency switch and render PKR only for Pakistan IPs, USD otherwise.
-  `middleware.ts` forwards Vercel's ISO IP country beside the existing client IP, signed with
+  `proxy.ts` forwards Vercel's ISO IP country beside the existing client IP, signed with
   `PROXY_SECRET`; checkout, manual payment and card-payment quotes enforce that trusted country and
   reject a stale displayed currency after a VPN/location change. Direct deployed API calls without
   the signed country are refused; local development without `PROXY_SECRET` fails closed to USD, so
@@ -1332,3 +1332,22 @@ Newest last. One entry per session or major step.
   plain-text conversion in both student lists with the inline question renderer. Math previews now
   show KaTeX formulas instead of LaTeX-like text, while Reading and Writing previews remain normal
   prose; empty previews still say “Question.” Checked: web typecheck. No live data writes.
+- **2026-12-01 — Anti-extraction hardening for papers and question data (Umair).** Closed the main
+  bulk-download path: a finished result now returns table metadata/answer labels only, with no
+  prompt, passage, choices, figures, image URLs or explanation; the review modal fetches one owned
+  question at a time. Practice/student/admin/billing/announcement/asset APIs require Vercel's
+  signed `PROXY_SECRET` header outside local development, so direct Railway calls are refused and
+  a deployed API fails closed at startup if the secret is missing. Question-body
+  reads are limited per account (120/10 min, 1,000 requests/day) and address (600/10 min), plus a
+  persistent weighted MongoDB ceiling of 1,200 question bodies/previews per account/UTC day
+  (`ContentAccess`, TTL after three days). Question images now require sign-in and same-origin proxy
+  access. Protected responses are private/no-store and carry no-index/no-archive headers. Updated
+  the security/API/database docs and E2E coverage for the minimized result payload, direct-proxy
+  refusal and asset authorization. Also upgraded Next.js, Mongoose, Multer, Express's parser tree
+  and Zod to patched releases; migrated the Next middleware convention to `proxy.ts`; production
+  `npm audit` now reports zero known vulnerabilities. Verified with workspace typecheck, 71 API
+  unit tests, all 31 in-memory E2E checks, and a successful 50-page Next 16 production build. No
+  live data writes. Not committed or deployed.
+- **2026-12-01 — Hide exam question totals (Umair).** Removed the Total, RW and Math question-count
+  labels from every dashboard exam card and from the full-length practice-test cards. The counts
+  remain available internally for test construction, but are no longer displayed on those cards.

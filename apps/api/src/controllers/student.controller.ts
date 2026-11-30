@@ -13,6 +13,7 @@ import {
 import type { UserDoc } from "@satsharks/db";
 import { userAccess } from "../services/access.service";
 import { analyticsService } from "../services/analytics.service";
+import { contentAccessService } from "../services/content-access.service";
 import { engagementService } from "../services/engagement.service";
 import { historyService } from "../services/history.service";
 import { practiceService } from "../services/practice.service";
@@ -40,11 +41,15 @@ export async function getTestHistory(req: Request, res: Response): Promise<void>
 }
 
 export async function getQuestionHistory(req: Request, res: Response): Promise<void> {
-  sendOk(res, await historyService.questions(id(req), parse(questionHistoryQuerySchema.safeParse(req.query), "Check the filters")));
+  const data = await historyService.questions(id(req), parse(questionHistoryQuerySchema.safeParse(req.query), "Check the filters"));
+  await contentAccessService.consume(id(req), data.items.length);
+  sendOk(res, data);
 }
 
 export async function getMistakes(req: Request, res: Response): Promise<void> {
-  sendOk(res, await historyService.mistakes(id(req), parse(mistakeQuerySchema.safeParse(req.query), "Check the filters"), await fullAnalytics(req)));
+  const data = await historyService.mistakes(id(req), parse(mistakeQuerySchema.safeParse(req.query), "Check the filters"), await fullAnalytics(req));
+  await contentAccessService.consume(id(req), data.items.length);
+  sendOk(res, data);
 }
 
 export async function getAnalytics(req: Request, res: Response): Promise<void> {

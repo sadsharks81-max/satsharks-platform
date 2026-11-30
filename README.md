@@ -26,7 +26,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 
 | Layer | Choice |
 | --- | --- |
-| Frontend | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 4, TanStack Query |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, TanStack Query |
 | API | Node.js, Express 5, TypeScript, Zod |
 | Database | MongoDB Atlas, Mongoose 8 |
 | Background jobs | BullMQ + Redis (worker process) |

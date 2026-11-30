@@ -546,6 +546,24 @@ export interface ReviewQuestion extends AttemptQuestion {
   timeSpentSeconds: number;
 }
 
+// The finished-attempt list deliberately contains no prompt, passage, choices, figures, assets or
+// explanation. The review screen loads one owned question at a time through getQuestion. Keeping
+// the table metadata separate prevents a single result request from becoming a bulk bank download.
+export interface ReviewQuestionSummary {
+  position: number;
+  module: MockModule | null;
+  section: Section;
+  questionType: QuestionType;
+  answer: string | null;
+  flagged: boolean;
+  checked: boolean;
+  result: Omit<QuestionResult, "explanation">;
+  topic: string | null;
+  skill: string | null;
+  difficulty: Difficulty | null;
+  timeSpentSeconds: number;
+}
+
 // ---------- full test (Reading & Writing, break, Math) ----------
 
 export type FullTestStage = "reading_writing" | "break" | "math" | "done";

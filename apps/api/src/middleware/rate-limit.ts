@@ -6,6 +6,7 @@ import { clientIp } from "../utils/client-ip";
 // more than one. Every limit counts by the visitor's real address (see clientIp), not Vercel's.
 
 const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 
 function limiter(windowMs: number, limit: number, message: string, options: Partial<Options> = {}) {
   return rateLimit({
@@ -55,6 +56,19 @@ export const paymentRateLimit = limiter(60 * MINUTE, 20, "Too many payment attem
 // Starting tests, mocks and drills writes a new attempt each time: far more than a student can
 // take, far fewer than a script could create.
 export const practiceStartRateLimit = limiter(10 * MINUTE, 60, "Too many new tests started. Wait a few minutes and try again.", {
+  keyGenerator: byAccount,
+});
+
+// A real student cannot read hundreds of question pages in a few minutes or thousands in a day.
+// These two layers make automated bank extraction impractical while leaving ample room for a full
+// test, preloading the next question, review, and long study sessions. Use after requireAuth.
+export const questionContentBurstRateLimit = limiter(10 * MINUTE, 120, "Questions are being opened too quickly. Wait a few minutes and continue.", {
+  keyGenerator: byAccount,
+});
+// Also catches one collector rotating through many accounts from the same address. The higher
+// ceiling leaves room for a classroom or household sharing one connection.
+export const questionContentAddressRateLimit = limiter(10 * MINUTE, 600, "Too much question content is being requested from this connection. Wait a few minutes and continue.");
+export const questionContentDailyRateLimit = limiter(24 * HOUR, 1000, "This account has opened an unusual number of questions today. Try again tomorrow.", {
   keyGenerator: byAccount,
 });
 

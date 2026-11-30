@@ -13,6 +13,6 @@
   },
   "dependencies": {
     "@satsharks/types": "*",
-    "mongoose": "^8.9.0"
+    "mongoose": "^8.24.11"
   }
 }

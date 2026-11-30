@@ -13,4 +13,5 @@ export { QuestionLogModel, type QuestionLogDoc } from "./models/question-log.mod
 export { MistakeModel, type MistakeDoc } from "./models/mistake.model";
 export { DailyStatModel, type DailyStatDoc } from "./models/daily-stat.model";
 export { PaymentModel, type PaymentDoc } from "./models/payment.model";
+export { ContentAccessModel, type ContentAccessDoc } from "./models/content-access.model";
 export { trusted } from "./connection";

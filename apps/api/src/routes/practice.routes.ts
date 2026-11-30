@@ -24,13 +24,20 @@ import {
   submitModule,
 } from "../controllers/practice.controller";
 import { requireAuth } from "../middleware/auth";
-import { practiceStartRateLimit, reportRateLimit } from "../middleware/rate-limit";
+import { privateResponse, requireTrustedProxy } from "../middleware/content-protection";
+import {
+  practiceStartRateLimit,
+  questionContentAddressRateLimit,
+  questionContentBurstRateLimit,
+  questionContentDailyRateLimit,
+  reportRateLimit,
+} from "../middleware/rate-limit";
 import { requireDb } from "../middleware/require-db";
 import { validateBody } from "../middleware/validate";
 
 export const practiceRouter = Router();
 
-practiceRouter.use(requireDb, requireAuth);
+practiceRouter.use(requireTrustedProxy, requireDb, requireAuth, privateResponse);
 
 practiceRouter.get("/catalog", getCatalog);
 practiceRouter.get("/attempts", listAttempts);
@@ -49,8 +56,20 @@ practiceRouter.delete("/attempts/:id", deleteAttempt);
 practiceRouter.post("/attempts/:id/submit-module", submitModule);
 practiceRouter.post("/attempts/:id/end", endAttempt);
 practiceRouter.get("/attempts/:id/result", getResult);
-practiceRouter.get("/attempts/:id/questions/:position", getQuestion);
+practiceRouter.get(
+  "/attempts/:id/questions/:position",
+  questionContentAddressRateLimit,
+  questionContentBurstRateLimit,
+  questionContentDailyRateLimit,
+  getQuestion,
+);
 practiceRouter.patch("/attempts/:id/questions/:position", validateBody(saveAnswerSchema), saveAnswer);
 practiceRouter.put("/attempts/:id/questions/:position/annotations", validateBody(saveAnnotationsSchema), saveAnnotations);
-practiceRouter.post("/attempts/:id/questions/:position/check", checkQuestion);
+practiceRouter.post(
+  "/attempts/:id/questions/:position/check",
+  questionContentAddressRateLimit,
+  questionContentBurstRateLimit,
+  questionContentDailyRateLimit,
+  checkQuestion,
+);
 practiceRouter.post("/attempts/:id/questions/:position/report", reportRateLimit, validateBody(createReportSchema), reportQuestion);

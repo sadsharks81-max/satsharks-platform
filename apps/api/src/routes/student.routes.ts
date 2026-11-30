@@ -14,13 +14,14 @@ import {
 } from "../controllers/student.controller";
 import { redeemInvite } from "../controllers/billing.controller";
 import { requireAuth } from "../middleware/auth";
+import { privateResponse, requireTrustedProxy } from "../middleware/content-protection";
 import { authRateLimit, friendRateLimit } from "../middleware/rate-limit";
 import { requireDb } from "../middleware/require-db";
 
 // The signed-in student's own history, analytics, goals and leaderboards (Week 3).
 export const studentRouter = Router();
 
-studentRouter.use(requireDb, requireAuth);
+studentRouter.use(requireTrustedProxy, requireDb, requireAuth, privateResponse);
 
 studentRouter.get("/history/tests", getTestHistory);
 studentRouter.get("/history/questions", getQuestionHistory);

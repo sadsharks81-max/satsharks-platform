@@ -17,7 +17,6 @@ import { api } from "@/lib/api";
 
 const SEASONS = ["Spring", "Summer", "Fall", "Winter"] as const;
 const heading = "text-[20px] font-bold tracking-tight text-black sm:text-[22px]";
-const pill = "whitespace-nowrap rounded-full border bg-white px-2.5 py-0.5 text-[11px] font-bold";
 
 function yearOf(exam: CatalogExam): number | null {
   const fromDate = exam.examDate ? parseInt(exam.examDate.slice(0, 4), 10) : NaN;
@@ -73,8 +72,6 @@ function Home() {
     !!access &&
     !access.paid &&
     (exams.some((exam) => exam.lockReason === "paid") || Object.values(access.features).includes(false) || !!uploadedTests.data?.tests.some((test) => test.lockReason === "paid") || !!access.dailyDrill);
-  // How many questions each exam holds is shown to premium accounts only (client, 2026-10-30).
-  const showCounts = !!access?.paid;
   const inviteLocked = exams.some((exam) => exam.lockReason === "invite") || !!uploadedTests.data?.tests.some((test) => test.lockReason === "invite");
   const years = useMemo(() => [...new Set(exams.map(yearOf).filter((value): value is number => value !== null))].sort((a, b) => b - a), [exams]);
   const visible = exams.filter((exam) => (year === "all" || yearOf(exam) === year) && (season === "all" || seasonOf(exam) === season));
@@ -165,21 +162,10 @@ function Home() {
         {exams.length > 0 && visible.length === 0 && <Notice tone="info">No exams match these filters.</Notice>}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
           {visible.map((exam) => {
-            const rw = exam.sections.reading_writing?.questionCount ?? 0;
-            const math = exam.sections.math?.questionCount ?? 0;
             const canStart = !exam.locked && !!access?.features.drills;
             return (
               <div key={exam.examId} className="flex flex-col justify-between gap-4 rounded-[14px] border border-black bg-white p-4 text-black sm:p-5">
                 <div className="flex flex-col gap-3">
-                  {showCounts && (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className={`${pill} border-brand-500 text-brand-500`}>Total: {rw + math}</span>
-                      <span className="flex items-center gap-1.5">
-                        <span className={`${pill} border-black`}>RW: {rw}</span>
-                        <span className={`${pill} border-black`}>Math: {math}</span>
-                      </span>
-                    </div>
-                  )}
                   <h3 className="flex min-h-[44px] items-center text-[18px] font-bold leading-snug tracking-tight">{exam.name}</h3>
                   <ContentPills label={exam.label} pinned={exam.pinned} free={exam.free} showFree={limited} />
                   {exam.locked && (
@@ -207,7 +193,7 @@ function Home() {
         </div>
       </section>
 
-      <PracticeTests showFree={limited} showCounts={showCounts} />
+      <PracticeTests showFree={limited} />
 
       {drillExam !== undefined && catalog.data && <CreateDrill catalog={catalog.data} initialExamId={drillExam ?? undefined} onClose={() => setDrillExam(undefined)} />}
       {mockOpen && catalog.data && <CreateMock catalog={catalog.data} onClose={() => setMockOpen(false)} />}

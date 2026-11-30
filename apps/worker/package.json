@@ -18,8 +18,8 @@
     "@satsharks/validation": "*",
     "bullmq": "^5.34.0",
     "ioredis": "^5.4.0",
-    "mongoose": "^8.9.0",
+    "mongoose": "^8.24.11",
     "tsx": "^4.19.0",
-    "zod": "^3.24.0"
+    "zod": "^4.6.7"
   }
 }

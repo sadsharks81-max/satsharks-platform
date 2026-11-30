@@ -9,7 +9,7 @@ const CLIENT_IP_HEADER = "x-satsharks-client-ip";
 const CLIENT_COUNTRY_HEADER = "x-satsharks-client-country";
 const PROXY_SECRET_HEADER = "x-satsharks-proxy-secret";
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const secret = process.env.PROXY_SECRET;
   if (!secret) return NextResponse.next();
 

@@ -225,6 +225,15 @@ A student's "Report a problem" on one question. Never deleted.
 Indexes: `{ status, createdAt }`, `{ questionId, status }`, `{ userId, questionId }` unique where
 `status = pending` (one pending report per student per question).
 
+## ContentAccess (`contentaccesses`)
+
+Short-lived anti-extraction counters, separate from student analytics. One record per account and
+UTC day stores `{ userId, day, count, expiresAt }`; `count` is the number of question bodies or
+previews returned. The API atomically refuses content beyond the daily fair-use ceiling. Records
+expire automatically after three days.
+
+Indexes: `{ userId, day }` unique; TTL on `{ expiresAt }`.
+
 ## Setting (`settings`)
 
 | Key | Value |

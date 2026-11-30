@@ -4,7 +4,15 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MOCK_MODULE_LABELS, SECTION_LABELS, type AttemptSummary, type ModuleResult, type ReviewQuestion } from "@satsharks/types";
+import {
+  MOCK_MODULE_LABELS,
+  SECTION_LABELS,
+  type AttemptQuestion,
+  type AttemptSummary,
+  type ModuleResult,
+  type ReviewQuestion,
+  type ReviewQuestionSummary,
+} from "@satsharks/types";
 import { Choices, Passage, Prompt, ResponseInput } from "@/components/question";
 import { ReportProblemDialog } from "@/components/report-ui";
 import { RequireUser } from "@/components/require-user";
@@ -16,7 +24,7 @@ import { RichText } from "@/lib/rich-text";
 
 type Filter = "all" | "correct" | "incorrect" | "unanswered" | "flagged";
 
-function statusOf(question: ReviewQuestion): "correct" | "incorrect" | "unanswered" {
+function statusOf(question: ReviewQuestionSummary): "correct" | "incorrect" | "unanswered" {
   if (question.answer === null) return "unanswered";
   return question.result.correct ? "correct" : "incorrect";
 }
@@ -24,7 +32,7 @@ function statusOf(question: ReviewQuestion): "correct" | "incorrect" | "unanswer
 const TONE = { correct: "green", incorrect: "red", unanswered: "amber" } as const;
 const STATUS_LABEL = { correct: "Correct", incorrect: "Incorrect", unanswered: "Skipped" } as const;
 
-function correctLabel(question: ReviewQuestion): string {
+function correctLabel(question: ReviewQuestionSummary): string {
   const key = question.result.correctAnswer;
   if (!key) return "—";
   return question.questionType === "mcq" ? (key.choiceKey ?? "—") : key.acceptedValues.join(", ");
@@ -131,13 +139,21 @@ function ScoreHero({ attempt }: { attempt: AttemptSummary }) {
 function Results({ attemptId }: { attemptId: string }) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["practice", "result", attemptId],
-    queryFn: () => api<{ attempt: AttemptSummary; questions: ReviewQuestion[] }>(`/api/practice/attempts/${attemptId}/result`),
+    queryFn: () => api<{ attempt: AttemptSummary; questions: ReviewQuestionSummary[] }>(`/api/practice/attempts/${attemptId}/result`),
     retry: false,
   });
   const [filter, setFilter] = useState<Filter>("all");
   const [moduleFilter, setModuleFilter] = useState<"all" | "m1" | "m2">("all");
   const [openPosition, setOpenPosition] = useState<number | null>(null);
   const [reporting, setReporting] = useState(false);
+  // The result list is intentionally metadata-only. Load protected question content only when the
+  // student opens one review item, so one request can never download an entire paper.
+  const detail = useQuery({
+    queryKey: ["practice", "review-question", attemptId, openPosition],
+    queryFn: () => api<{ question: AttemptQuestion }>(`/api/practice/attempts/${attemptId}/questions/${openPosition}`),
+    enabled: openPosition !== null,
+    retry: false,
+  });
 
   // ?q=<position> opens that question (links from History and the mistake bank). Read after mount:
   // the server render never knows the query string here.
@@ -165,15 +181,19 @@ function Results({ attemptId }: { attemptId: string }) {
   const { attempt, questions } = data;
   const mock = attempt.mock;
   // In a mock, questions are numbered within their module, as on the test screen.
-  const number = (question: ReviewQuestion) => (mock && question.module && question.module !== "m1" ? question.position - mock.m1Total : question.position);
-  const moduleLabel = (question: ReviewQuestion) => (question.module ? (question.module === "m1" ? "Module 1" : "Module 2") : null);
+  const number = (question: ReviewQuestionSummary) => (mock && question.module && question.module !== "m1" ? question.position - mock.m1Total : question.position);
+  const moduleLabel = (question: ReviewQuestionSummary) => (question.module ? (question.module === "m1" ? "Module 1" : "Module 2") : null);
   const visible = questions.filter(
     (question) =>
       (moduleFilter === "all" || (moduleFilter === "m1" ? question.module === "m1" : question.module !== "m1")) &&
       (filter === "all" || (filter === "flagged" ? question.flagged : statusOf(question) === filter)),
   );
   const openIndex = visible.findIndex((question) => question.position === openPosition);
-  const open = openIndex >= 0 ? visible[openIndex]! : null;
+  const openSummary = openIndex >= 0 ? visible[openIndex]! : null;
+  const open =
+    openSummary && detail.data?.question.position === openSummary.position
+      ? ({ ...detail.data.question, topic: openSummary.topic, skill: openSummary.skill, difficulty: openSummary.difficulty, timeSpentSeconds: openSummary.timeSpentSeconds } as ReviewQuestion)
+      : null;
   const filters: { id: Filter; label: string }[] = [
     { id: "all", label: `All (${questions.length})` },
     { id: "correct", label: `Correct (${attempt.correct})` },
@@ -293,12 +313,12 @@ function Results({ attemptId }: { attemptId: string }) {
         </div>
       </Card>
 
-      {open && !reporting && (
-        <Modal title={`${moduleLabel(open) ? `${moduleLabel(open)}, question` : "Question"} ${number(open)}`} onClose={() => setOpenPosition(null)} wide>
+      {openSummary && !reporting && (
+        <Modal title={`${moduleLabel(openSummary) ? `${moduleLabel(openSummary)}, question` : "Question"} ${number(openSummary)}`} onClose={() => setOpenPosition(null)} wide>
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <Badge tone={TONE[statusOf(open)]}>{STATUS_LABEL[statusOf(open)]}</Badge>
-            {open.skill && <Badge>{open.skill}</Badge>}
-            <span className="text-xs text-slate-500">Time on question: {formatShortDuration(open.timeSpentSeconds)}</span>
+            <Badge tone={TONE[statusOf(openSummary)]}>{STATUS_LABEL[statusOf(openSummary)]}</Badge>
+            {openSummary.skill && <Badge>{openSummary.skill}</Badge>}
+            <span className="text-xs text-slate-500">Time on question: {formatShortDuration(openSummary.timeSpentSeconds)}</span>
             <span className="flex w-full gap-2 sm:ml-auto sm:w-auto">
               <Button variant="outline" size="sm" onClick={() => setReporting(true)}>
                 Report a problem
@@ -311,29 +331,33 @@ function Results({ attemptId }: { attemptId: string }) {
               </Button>
             </span>
           </div>
-          <div className="mx-auto max-w-3xl">
-            {open.section !== "math" && <Passage question={open} />}
-            <div className={open.section !== "math" ? "mt-5 border-t border-slate-300 pt-5" : ""}>
-              <Prompt question={open} />
-            </div>
-            {open.questionType === "mcq" ? (
-              <Choices question={open} selected={open.answer} correctAnswer={open.result.correctAnswer} disabled />
-            ) : (
-              <ResponseInput value={open.answer ?? ""} disabled correctAnswer={open.result.correctAnswer} correct={open.result.correct} />
-            )}
-            {open.result.explanation && (
-              <div className="mt-5 border-t border-slate-300 pt-4">
-                <RichText text={open.result.explanation} math={open.section === "math"} />
+          {detail.isLoading && <Spinner label="Loading question" />}
+          {detail.error && <Notice tone="error">{detail.error.message}</Notice>}
+          {open && (
+            <div className="mx-auto max-w-3xl">
+              {open.section !== "math" && <Passage question={open} />}
+              <div className={open.section !== "math" ? "mt-5 border-t border-slate-300 pt-5" : ""}>
+                <Prompt question={open} />
               </div>
-            )}
-          </div>
+              {open.questionType === "mcq" ? (
+                <Choices question={open} selected={open.answer} correctAnswer={open.result.correctAnswer} disabled />
+              ) : (
+                <ResponseInput value={open.answer ?? ""} disabled correctAnswer={open.result.correctAnswer} correct={open.result.correct} />
+              )}
+              {open.result.explanation && (
+                <div className="mt-5 border-t border-slate-300 pt-4">
+                  <RichText text={open.result.explanation} math={open.section === "math"} />
+                </div>
+              )}
+            </div>
+          )}
         </Modal>
       )}
-      {open && reporting && (
+      {openSummary && reporting && (
         <ReportProblemDialog
           attemptId={attemptId}
-          position={open.position}
-          questionLabel={`${moduleLabel(open) ? `${moduleLabel(open)}, question` : "question"} ${number(open)}`}
+          position={openSummary.position}
+          questionLabel={`${moduleLabel(openSummary) ? `${moduleLabel(openSummary)}, question` : "question"} ${number(openSummary)}`}
           onClose={() => setReporting(false)}
         />
       )}

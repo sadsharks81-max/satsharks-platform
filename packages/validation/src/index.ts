@@ -131,7 +131,7 @@ export const normalizedQuestionSchema = z.object({
   explanation: z.string().nullable(),
   assets: z.array(normalizedAssetSchema),
   viz: z.unknown().nullable(),
-  sourceMetadata: z.record(z.unknown()),
+  sourceMetadata: z.record(z.string(), z.unknown()),
 });
 export type NormalizedQuestion = z.infer<typeof normalizedQuestionSchema>;
 
@@ -160,8 +160,8 @@ export const normalizedPaperSchema = z.object({
     routingThreshold: z.number().nullable(),
   }),
   questionCount: z.number().int().nonnegative(),
-  metadata: z.record(z.unknown()),
-  sourceMetadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
+  sourceMetadata: z.record(z.string(), z.unknown()),
 });
 export type NormalizedPaper = z.infer<typeof normalizedPaperSchema>;
 
@@ -236,7 +236,7 @@ export const createFullTestSchema = z.object({
       reading_writing: z.array(objectIdSchema).max(100).default([]),
       math: z.array(objectIdSchema).max(100).default([]),
     })
-    .default({}),
+    .default({ reading_writing: [], math: [] }),
   // An uploaded practice test to sit instead of questions drawn from the bank (paperIds ignored).
   testUploadId: objectIdSchema.optional(),
   timed: z.boolean().default(true),

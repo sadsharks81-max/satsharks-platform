@@ -53,6 +53,11 @@ tokens (they stay valid until they expire, the password is reset or the user is 
 Only `CLIENT_URL` is allowed, with credentials. In normal use the browser does not make
 cross-origin calls at all, because the web app proxies `/api/*`.
 
+On every non-local deployment, practice, student, admin, billing, announcement and question-
+asset routes also require the signed server-to-server header added by the Vercel proxy. A
+caller hitting the Railway API host directly is refused. This is an access check, not CORS (which
+non-browser scripts can ignore).
+
 ## CSRF
 
 The cookie is `sameSite=lax`, so browsers do not send it on cross-site POSTs, and the API only
@@ -62,7 +67,7 @@ ever added, add a CSRF token.
 ## Rate limiting
 
 Browsers reach the API through the web app's `/api` proxy on Vercel, so the API sees a Vercel
-server's address, shared by every visitor. The web app's middleware (`apps/web/src/middleware.ts`)
+server's address, shared by every visitor. The web app's proxy (`apps/web/src/proxy.ts`)
 adds the visitor's address with `PROXY_SECRET`, and the API (`utils/client-ip.ts`) uses it only
 when the secret matches; otherwise it uses the connecting address. Set the same `PROXY_SECRET` in
 Vercel and Railway, or every visitor shares one set of limits.
@@ -74,6 +79,8 @@ Vercel and Railway, or every visitor shares one set of limits.
 | Register, reset-password check and reset, invite codes | 20 / 15 min | address |
 | Forgot password (sends an email) | 5 / 15 min | address |
 | Starting tests, mocks, drills, full tests | 60 / 10 min | account |
+| Opening/checking question content | 120 / 10 min and 1,000 requests / day | account |
+| Opening/checking question content across accounts | 600 / 10 min | address |
 | Adding friends | 30 / hour | account |
 | Question reports | 30 / hour | address |
 | Payments (transfers, card checkouts) | 20 / hour | address |
@@ -81,6 +88,9 @@ Vercel and Railway, or every visitor shares one set of limits.
 
 - The general limit runs before the body is read, and the 2 MB body of uploaded-test sections is
   only read after the admin sign-in check.
+- Question bodies and prompt previews also consume a persistent, weighted allowance of 1,200
+  content units per account per UTC day. This catches bulk history/mistake responses and survives
+  API restarts; its MongoDB counter expires after three days.
 - The counters are in memory, which is correct for one API instance. Use a Redis store when
   running more than one.
 
@@ -112,13 +122,14 @@ Vercel and Railway, or every visitor shares one set of limits.
   `Referrer-Policy: strict-origin-when-cross-origin` (reset links carry a token), HSTS, and a
   Permissions-Policy without camera, microphone or location. There is no `script-src` rule yet:
   Next.js, KaTeX and the calculator need inline code, and a wrong rule breaks pages.
+- Protected API responses send `Cache-Control: private, no-store` and `X-Robots-Tag` forbidding
+  indexing, archiving, snippets and image indexing.
 
 ## Dependencies
 
-Run `npm audit --omit=dev` before a release. 2026-10-23: Next.js raised to 15.5.28 (fixes a
-critical image-optimizer RCE and a Server Actions DoS). Left: PostCSS advisories in the copy
-bundled inside Next 15, which only processes this project's own CSS at build time; the fix is
-Next 16.
+Run `npm audit --omit=dev` before a release. On 2026-12-01, Next.js, Mongoose, Multer, Express's
+transitive parser packages and Zod were moved to patched releases. The production dependency audit
+reported zero known vulnerabilities after the upgrade.
 
 ## Answer keys
 
@@ -127,6 +138,9 @@ Next 16.
   attempt has ended. Verified by test: questions fetched during an attempt carry no key.
 - Checking a question locks its answer, so the key cannot be used to change it.
 - A student can only load their own attempts; another user's attempt answers 404.
+- A finished attempt's result list contains metadata and answer labels only. It does not contain
+  prompts, passages, choices, figures, image URLs or explanations. Review loads one owned question
+  at a time through the rate-limited question route, closing the former one-request bulk payload.
 
 ## Timers
 
@@ -139,7 +153,17 @@ answers sent afterwards are refused.
 Question images are SVG files from a third party, and SVG can contain scripts. They are only
 embedded with `<img>`, which does not run scripts, and the asset route additionally sends
 `Content-Security-Policy: default-src 'none'; sandbox` and `X-Content-Type-Options: nosniff`, so
-one opened directly in a tab cannot run anything either.
+one opened directly in a tab cannot run anything either. The asset route requires both a signed-in
+account and (when configured) the signed web proxy; responses are private/no-store and same-origin.
+
+## Content extraction limits
+
+Question content must be delivered to a legitimate student's browser, so no technical control can
+make copying literally impossible. The platform instead removes bulk endpoints and combines
+ownership checks, plan/content access, one-device student sessions, answer-key withholding,
+single-question review fetches, authenticated image access, signed-proxy enforcement, burst limits,
+a persistent daily fair-use ceiling, no-store/no-index headers and admin visibility into implausibly
+fast answering. Terms explicitly prohibit copying, resale, sharing and automated collection.
 
 ## Question content
 

@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import type { Request } from "express";
 import { env } from "../config/env";
 
-// Set by the web app's middleware (apps/web/src/middleware.ts); the names must match there.
+// Set by the web app's proxy (apps/web/src/proxy.ts); the names must match there.
 export const CLIENT_IP_HEADER = "x-satsharks-client-ip";
 export const CLIENT_COUNTRY_HEADER = "x-satsharks-client-country";
 export const PROXY_SECRET_HEADER = "x-satsharks-proxy-secret";
@@ -11,6 +11,15 @@ export const PROXY_SECRET_HEADER = "x-satsharks-proxy-secret";
 // Hashing first makes both sides the same length, as timingSafeEqual requires.
 function sameSecret(given: string, expected: string): boolean {
   return timingSafeEqual(createHash("sha256").update(given).digest(), createHash("sha256").update(expected).digest());
+}
+
+const localClient = () => ["localhost", "127.0.0.1", "::1"].includes(new URL(env.CLIENT_URL).hostname);
+
+// Protected browser APIs must arrive through the web app. Non-local deployments fail closed when
+// PROXY_SECRET is missing; local development remains usable without configuring a shared secret.
+export function isTrustedProxyRequest(req: Request): boolean {
+  const secret = env.PROXY_SECRET;
+  return secret ? sameSecret(req.get(PROXY_SECRET_HEADER) ?? "", secret) : localClient();
 }
 
 // Browsers reach the API through the web app's /api proxy on Vercel, so req.ip is a Vercel server's
@@ -24,7 +33,7 @@ export function clientIp(req: Request): string {
   return req.ip ?? "unknown";
 }
 
-// Vercel derives this ISO country code from the same public IP and the web middleware signs the
+// Vercel derives this ISO country code from the same public IP and the web proxy signs the
 // forwarded value with PROXY_SECRET. A browser or direct Railway caller cannot choose a country.
 export function clientCountry(req: Request): string | null {
   const secret = env.PROXY_SECRET;

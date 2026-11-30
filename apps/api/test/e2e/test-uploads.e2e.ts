@@ -24,6 +24,7 @@ if (!/^mongodb:\/\/127\.0\.0\.1:\d+\//.test(uri)) throw new Error(`Refusing to r
 process.env.MONGODB_URI = uri;
 process.env.JWT_SECRET = "e2e-secret-that-is-long-enough-0123456789";
 process.env.NODE_ENV = "test";
+process.env.PROXY_SECRET = "e2e-proxy-secret-that-is-long-enough-0123456789";
 // The pretend card gateway (no money), the payment checks use it.
 process.env.PAYMENTS_TEST_GATEWAY = "on";
 // No emails from a test run (and no Resend key here anyway).
@@ -77,12 +78,18 @@ const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
 // ---------- a tiny client with a cookie per user ----------
 type Json = { ok: boolean; data?: any; error?: { code: string; message: string } };
-function client() {
+function client(options: { trustedProxy?: boolean; country?: string } = {}) {
+  const trustedProxy = options.trustedProxy ?? true;
   let cookie = "";
   async function call(method: string, path: string, body?: unknown, form?: FormData): Promise<{ status: number; json: Json }> {
     const response = await fetch(base + path, {
       method,
-      headers: { ...(cookie ? { cookie } : {}), ...(body !== undefined ? { "content-type": "application/json" } : {}) },
+      headers: {
+        ...(trustedProxy ? { "x-satsharks-proxy-secret": process.env.PROXY_SECRET! } : {}),
+        ...(trustedProxy && options.country ? { "x-satsharks-client-country": options.country } : {}),
+        ...(cookie ? { cookie } : {}),
+        ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      },
       body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
     });
     const set = response.headers.get("set-cookie");
@@ -91,15 +98,21 @@ function client() {
   }
   // Non-JSON answers (CSV).
   async function text(path: string): Promise<{ status: number; type: string | null; body: string }> {
-    const response = await fetch(base + path, { headers: cookie ? { cookie } : {} });
+    const response = await fetch(base + path, {
+      headers: {
+        ...(trustedProxy ? { "x-satsharks-proxy-secret": process.env.PROXY_SECRET! } : {}),
+        ...(trustedProxy && options.country ? { "x-satsharks-client-country": options.country } : {}),
+        ...(cookie ? { cookie } : {}),
+      },
+    });
     return { status: response.status, type: response.headers.get("content-type"), body: await response.text() };
   }
   return { call, text };
 }
 const pdf = (name: string) => new Blob([readFileSync(join(folder, name))], { type: "application/pdf" });
 
-const admin = client();
-const student = client();
+const admin = client({ country: "PK" });
+const student = client({ country: "PK" });
 await admin.call("POST", "/api/auth/register", { name: "E2E Admin", email: "phase1-test-admin@example.com", password: "password-123", country: "PK" });
 await UserModel.updateOne({ email: "phase1-test-admin@example.com" }, { $set: { role: "admin" } });
 await admin.call("POST", "/api/auth/login", { email: "phase1-test-admin@example.com", password: "password-123" });
@@ -348,6 +361,15 @@ async function run() {
     assert.equal(module2.length, 22);
     assert.ok(module2.filter((q: { questionType: string }) => q.questionType === "spr").length > 0);
     assert.ok(module2.every((q: { result: { correct: boolean } }) => q.result.correct === true));
+    assert.ok(
+      module2.every(
+        (q: { result: Record<string, unknown> } & Record<string, unknown>) =>
+          !("prompt" in q) && !("passage" in q) && !("choices" in q) && !("assets" in q) && !("viz" in q) && !("explanation" in q.result),
+      ),
+    );
+    const detail = await student.call("GET", `/api/practice/attempts/${mathId}/questions/${module2[0].position}`);
+    assert.equal(typeof detail.json.data.question.prompt, "string");
+    assert.equal(typeof detail.json.data.question.result.explanation, "string");
     const done = await student.call("GET", `/api/practice/full-tests/${fullTest.id}`);
     assert.equal(done.json.data.fullTest.stage, "done");
   });
@@ -359,6 +381,9 @@ async function run() {
     form.append("image", new Blob([png], { type: "image/png" }), "graph.png");
     const image = await admin.call("POST", "/api/admin/assets", undefined, form);
     assert.equal(image.status, 201, JSON.stringify(image.json.error));
+    assert.equal((await client({ trustedProxy: false }).text(image.json.data.url)).status, 403, "direct API asset access is blocked");
+    assert.equal((await client().text(image.json.data.url)).status, 401, "question assets require a signed-in account");
+    assert.equal((await student.text(image.json.data.url)).status, 200);
     const fake = new FormData();
     fake.append("image", new Blob(["<svg onload=alert(1)>"], { type: "image/png" }), "x.png");
     assert.equal((await admin.call("POST", "/api/admin/assets", undefined, fake)).status, 400);
@@ -595,7 +620,10 @@ async function run() {
     const seen = async () => ((await student.call("GET", "/api/announcements")).json.data.announcements as { title: string }[]).map((a) => a.title).sort();
     // The student's paid plan expired in the access check, so it is free now.
     assert.deepEqual(await seen(), ["Ends later", "To all", "To free"]);
-    await UserModel.updateOne({ email: "phase1-test-student@example.com" }, { $set: { planExpiresAt: null } });
+    await UserModel.updateOne(
+      { email: "phase1-test-student@example.com" },
+      { $set: { plan: "paid", paidPlan: "monthly", planExpiresAt: null } },
+    );
     assert.deepEqual(await seen(), ["Ends later", "To all", "To paid"]);
 
     const turnedOn = await admin.call("PUT", `/api/admin/announcements/${ids.Off}`, body("Off", "paid", { active: true }));
@@ -1048,7 +1076,7 @@ async function run() {
     const { SettingModel, PaymentModel } = await import("@satsharks/db");
     await SettingModel.deleteMany({ key: trusted({ $in: ["access", "pricing", "payments"] }) });
     const login = { email: "phase1-test-buyer@example.com", password: "password-123" };
-    const buyer = client();
+    const buyer = client({ country: "PK" });
     await buyer.call("POST", "/api/auth/register", { name: "Buyer Student", ...login, country: "PK", phone: "0300 1234567" });
     const me = async () => (await buyer.call("GET", "/api/auth/me")).json.data.user;
     assert.equal((await me()).plan, "free");
@@ -1214,7 +1242,7 @@ async function run() {
     // Every check signs up from one address: give this one a fresh sign-up and request allowance.
     const { apiRateLimit, authRateLimit } = await import("../../src/middleware/rate-limit");
     for (const address of ["127.0.0.1", "::1", "::ffff:127.0.0.1"]) await Promise.all([apiRateLimit.resetKey(address), authRateLimit.resetKey(address)]);
-    const inviter = client();
+    const inviter = client({ country: "AE" });
     await inviter.call("POST", "/api/auth/register", { name: "Inviter Student", email: "phase1-test-inviter@example.com", password: "password-123", country: "AE" });
     const code = (await inviter.call("GET", "/api/billing")).json.data.referrals.code;
     const friends = [];
@@ -1524,6 +1552,19 @@ async function run() {
     await UserModel.deleteOne({ email: login.email });
     await QuestionModel.deleteMany({ paperId: trusted({ $in: [paper._id, mathPaper._id] }) });
     await PaperModel.deleteMany({ _id: trusted({ $in: [paper._id, mathPaper._id] }) });
+  });
+
+  await check("the persistent daily question-content ceiling refuses bulk extraction", async () => {
+    const { ContentAccessModel } = await import("@satsharks/db");
+    const { contentAccessService, DAILY_QUESTION_CONTENT_LIMIT } = await import("../../src/services/content-access.service");
+    const protectedUser = (await UserModel.findOne({ email: "phase1-test-student@example.com" }).lean())!;
+    await ContentAccessModel.deleteMany({ userId: protectedUser._id });
+    await contentAccessService.consume(String(protectedUser._id), DAILY_QUESTION_CONTENT_LIMIT);
+    await assert.rejects(
+      () => contentAccessService.consume(String(protectedUser._id), 1),
+      (error: { status?: number; code?: string }) => error.status === 429 && error.code === "content_rate_limited",
+    );
+    await ContentAccessModel.deleteMany({ userId: protectedUser._id });
   });
 
   console.log(`\n${passed} end-to-end checks passed.`);

@@ -10,6 +10,7 @@ import {
   type SaveAnswerInput,
 } from "@satsharks/validation";
 import { userAccess } from "../services/access.service";
+import { contentAccessService } from "../services/content-access.service";
 import { practiceService } from "../services/practice.service";
 import { reportService } from "../services/report.service";
 import { AppError } from "../utils/app-error";
@@ -49,6 +50,7 @@ export async function getAttempt(req: Request, res: Response): Promise<void> {
 }
 
 export async function getQuestion(req: Request, res: Response): Promise<void> {
+  await contentAccessService.consume(userId(req), 1);
   sendOk(res, { question: await practiceService.getQuestion(userId(req), attemptId(req), position(req), req.query.peek === "1") });
 }
 
@@ -61,6 +63,7 @@ export async function saveAnnotations(req: Request, res: Response): Promise<void
 }
 
 export async function checkQuestion(req: Request, res: Response): Promise<void> {
+  await contentAccessService.consume(userId(req), 1);
   sendOk(res, { question: await practiceService.checkQuestion(userId(req), attemptId(req), position(req)) });
 }
 
