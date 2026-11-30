@@ -12,6 +12,7 @@ import { LockedInsights } from "@/components/locked-insights";
 import { Badge, Button, Card, Modal, Notice, PageHeader, Spinner, Toggle } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { formatClock, formatShortDuration, multiplierLabel } from "@/lib/format";
+import { RichText } from "@/lib/rich-text";
 
 type Filter = "all" | "correct" | "incorrect" | "unanswered" | "flagged";
 
@@ -320,7 +321,11 @@ function Results({ attemptId }: { attemptId: string }) {
             ) : (
               <ResponseInput value={open.answer ?? ""} disabled correctAnswer={open.result.correctAnswer} correct={open.result.correct} />
             )}
-            {open.result.explanation && <p className="question-text mt-5 border-t border-slate-300 pt-4">{open.result.explanation}</p>}
+            {open.result.explanation && (
+              <div className="mt-5 border-t border-slate-300 pt-4">
+                <RichText text={open.result.explanation} math={open.section === "math"} />
+              </div>
+            )}
           </div>
         </Modal>
       )}

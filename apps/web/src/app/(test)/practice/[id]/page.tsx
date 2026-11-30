@@ -14,6 +14,7 @@ import { ReportProblemDialog } from "@/components/report-ui";
 import { Button, Modal, Notice, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatClock } from "@/lib/format";
+import { RichText } from "@/lib/rich-text";
 
 type AttemptState = { attempt: AttemptSummary; navigation: AttemptNavItem[] };
 
@@ -504,7 +505,11 @@ function TestScreen({ attemptId, userName }: { attemptId: string; userName: stri
       {question.result && (
         <div className={`mt-4 rounded-lg border px-4 py-3 text-sm font-bold ${question.result.correct ? "border-green-600 bg-green-50 text-green-800" : "border-red-600 bg-red-50 text-red-800"}`}>
           {question.result.correct ? "Correct." : "Incorrect."}
-          {question.result.explanation && <p className="mt-1 font-normal text-slate-800">{question.result.explanation}</p>}
+          {question.result.explanation && (
+            <div className="mt-1 font-normal text-slate-800">
+              <RichText text={question.result.explanation} math={question.section === "math"} />
+            </div>
+          )}
         </div>
       )}
     </div>

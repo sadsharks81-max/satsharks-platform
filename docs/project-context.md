@@ -4,7 +4,7 @@
 what is half-done, and the traps already found. Keep it up to date: every session that changes the
 project adds to the change log at the bottom and corrects anything above that is no longer true.
 
-Last updated: 2026-11-22 (published full-length tests can be deleted safely; exam uploads now follow the ordinary exam hierarchy without “Take Full Test.” No live data writes.)
+Last updated: 2026-12-01 (student-facing answer explanations now render Math LaTeX in instant feedback and results/review, including review opened from Analytics. No live data writes.)
 
 ---
 
@@ -1322,3 +1322,9 @@ Newest last. One entry per session or major step.
   the updated exam hierarchy and published-delete/continue scenarios. The complete legacy e2e run
   later reaches its existing direct-local pricing mismatch (expects PKR, current IP policy correctly
   fails closed to USD without signed proxy-country headers). No live database writes.
+- **2026-12-01 — Render LaTeX in student answer explanations (Umair).** Instant feedback after
+  checking a question and the results/review modal now pass explanation text through the same
+  `RichText`/KaTeX renderer used by Math questions and answer choices. This also fixes explanations
+  reached from Analytics and the mistake bank because both link to that review modal. Reading and
+  Writing explanations remain normal prose. Checked: web typecheck and 51-route production build
+  (the existing CSS Highlight warnings remain). No live data writes.
